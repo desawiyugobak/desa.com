@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Informasi Desa Wiyugobak - Kab. Mamberamo Tengah</title>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons (Library) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .map-bg {
+            background-image: url('https://i.ibb.co.com/gbJF6dGg/20220507-141923.jpg');
+            background-size: cover;
+            background-position: center;
+            background-blend-mode: overlay;
+            background-color: rgba(255,255,255,0.9);
+        }
+        /* Custom Rasta Accents */
+        .border-rasta { border-bottom: 4px solid #FF0000; border-right: 4px solid #FFFF00; border-top: 4px solid #008000; }
+        .text-rasta-red { color: #FF0000; }
+        .bg-rasta-green { background-color: #009B3A; }
+        .bg-rasta-yellow { background-color: #FCD116; }
+        .bg-rasta-red { background-color: #CE1126; }
+        
+        @media print {
+            .no-print { display: none !important; }
+            .print-area { display: block !important; position: absolute; top: 0; left: 0; width: 100%; }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Helper Component untuk Icon ---
+        // Mengubah data object dari Lucide CDN menjadi SVG React Component
+        const Icon = ({ name, size = 20, className = "" }) => {
+            const iconData = lucide.icons[name];
+            if (!iconData) return <span className="text-xs">?</span>;
+
+            return (
+                <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width={size}
+                    height={size}
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className={className}
+                >
+                    {iconData.children && iconData.children.map((child, i) => {
+                        const [tag, attrs] = child;
+                        return React.createElement(tag, { ...attrs, key: i });
+                    })}
+                </svg>
+            );
+        };
+
+        // --- Mock Data Awal ---
+        const initialPenduduk = [
+            { id: 1, nama: "Yinus Kogoya", nik: "9102030001", jk: "Laki-laki", alamat: "Wiyugobak", agama: "Kristen", status: "Kawin", pekerjaan: "Petani", img: "https://via.placeholder.com/100" }
+        ];
+
+        // --- Main App Component ---
+        function App() {
+            const [isLoggedIn, setIsLoggedIn] = useState(false);
+            const [activeTab, setActiveTab] = useState('dashboard');
+            const [username, setUsername] = useState('');
+            const [password, setPassword] = useState('');
+            const [errorMsg, setErrorMsg] = useState('');
+
+            // Data States
+            const [penduduk, setPenduduk] = useState(initialPenduduk);
+            const [perangkat, setPerangkat] = useState([]);
+            const [lmd, setLmd] = useState([]);
+            const [keuangan, setKeuangan] = useState([]);
+            const [pembangunan, setPembangunan] = useState([]);
+
+            // Login Handler
+            const handleLogin = (e) => {
+                e.preventDefault();
+                // Simple hardcoded login
+                if (username === 'admin' && password === 'papua') {
+                    setIsLoggedIn(true);
+                } else {
+                    setErrorMsg('Username atau Password salah! (Coba: admin / papua)');
+                }
+            };
+
+            const handleLogout = () => {
+                setIsLoggedIn(false);
+                setUsername('');
+                setPassword('');
+            };
+
+            // --- Components ---
+
+            // 1. LOGIN PAGE
+            if (!isLoggedIn) {
+                return (
+                    <div className="min-h-screen flex items-center justify-center relative bg-gray-900">
+                        {/* Background Image */}
+                        <div className="absolute inset-0 z-0">
+                            <img src="https://i.ibb.co.com/gbJF6dGg/20220507-141923.jpg" alt="Background" className="w-full h-full object-cover opacity-40" />
+                        </div>
+
+                        <div className="bg-white/95 backdrop-blur-sm p-8 rounded-2xl shadow-2xl w-full max-w-md z-10 border-t-8 border-red-600">
+                            <div className="text-center mb-6">
+                                <img 
+                                    src="https://i.ibb.co.com/21DGH25Q/Lambang-Kabupaten-Mamberamo-Tengah.webp" 
+                                    alt="Logo Mamberamo Tengah" 
+                                    className="h-24 mx-auto mb-4 drop-shadow-md"
+                                />
+                                <h1 className="text-2xl font-bold text-gray-900 uppercase">Sistem Data Penduduk</h1>
+                                <h2 className="text-lg font-semibold text-red-600">Desa Wiyugobak</h2>
+                                <p className="text-sm text-gray-600">Distrik Kobakma, Kab. Mamberamo Tengah</p>
+                                <p className="text-xs text-gray-500 mt-1">Provinsi Papua Pegunungan</p>
+                            </div>
+
+                            <form onSubmit={handleLogin} className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Username</label>
+                                    <input 
+                                        type="text" 
+                                        className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-red-500 focus:border-red-500"
+                                        value={username}
+                                        onChange={(e) => setUsername(e.target.value)}
+                                        placeholder="admin"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Password</label>
+                                    <input 
+                                        type="password" 
+                                        className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-red-500 focus:border-red-500"
+                                        value={password}
+                                        onChange={(e) => setPassword(e.target.value)}
+                                        placeholder="papua"
+                                    />
+                                </div>
+                                {errorMsg && <p className="text-red-500 text-sm font-bold text-center">{errorMsg}</p>}
+                                <button type="submit" className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition">
+                                    MASUK SYSTEM
+                                </button>
+                            </form>
+
+                            <div className="mt-6 border-t pt-4 text-center text-xs text-gray-500">
+                                <p>Kontak: 082142470302 (WhatsApp)</p>
+                                <p>Email: kobakmamispugu@gmail.com</p>
+                                <p>Blog: kobakmaen.blogspot.com</p>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            // 2. DASHBOARD & SYSTEM LAYOUT
+            return (
+                <div className="flex h-screen overflow-hidden bg-gray-100">
+                    {/* Sidebar */}
+                    <div className="w-64 bg-gray-900 text-white flex flex-col shadow-xl no-print">
+                        <div className="p-4 bg-red-700 flex items-center gap-3">
+                            <img src="https://i.ibb.co.com/21DGH25Q/Lambang-Kabupaten-Mamberamo-Tengah.webp" className="h-10 w-10 bg-white rounded-full p-1" />
+                            <div>
+                                <h1 className="font-bold text-sm">DESA WIYUGOBAK</h1>
+                                <p className="text-xs text-red-200">Admin Panel</p>
+                            </div>
+                        </div>
+                        <nav className="flex-1 overflow-y-auto py-4">
+                            <MenuLink iconName="Home" label="Dashboard" active={activeTab === 'dashboard'} onClick={() => setActiveTab('dashboard')} />
+                            <MenuLink iconName="Users" label="Data Penduduk" active={activeTab === 'penduduk'} onClick={() => setActiveTab('penduduk')} />
+                            <MenuLink iconName="UserPlus" label="Perangkat Desa" active={activeTab === 'perangkat'} onClick={() => setActiveTab('perangkat')} />
+                            <MenuLink iconName="Users" label="Anggota LMD" active={activeTab === 'lmd'} onClick={() => setActiveTab('lmd')} />
+                            <MenuLink iconName="FileText" label="Surat Administrasi" active={activeTab === 'surat'} onClick={() => setActiveTab('surat')} />
+                            <MenuLink iconName="DollarSign" label="Laporan Keuangan" active={activeTab === 'keuangan'} onClick={() => setActiveTab('keuangan')} />
+                            <MenuLink iconName="Hammer" label="Laporan Pembangunan" active={activeTab === 'pembangunan'} onClick={() => setActiveTab('pembangunan')} />
+                        </nav>
+                        <div className="p-4 bg-gray-800">
+                             <button onClick={handleLogout} className="flex items-center gap-2 text-red-400 hover:text-white transition w-full">
+                                <Icon name="LogOut" size={18} /> Keluar
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Main Content */}
+                    <div className="flex-1 flex flex-col overflow-hidden relative">
+                        {/* Header */}
+                        <header className="bg-white shadow-sm h-16 flex items-center justify-between px-6 no-print border-b-4 border-red-600">
+                            <h2 className="text-xl font-bold text-gray-800 uppercase tracking-wide">
+                                {activeTab === 'dashboard' ? 'Dashboard Utama' : 
+                                 activeTab === 'penduduk' ? 'Database Penduduk' :
+                                 activeTab === 'perangkat' ? 'Perangkat Desa' :
+                                 activeTab === 'lmd' ? 'Lembaga Masyarakat Desa (LMD)' :
+                                 activeTab === 'surat' ? 'Cetak Surat' :
+                                 activeTab === 'keuangan' ? 'Keuangan Desa (2026-2030)' : 'Laporan Pembangunan'}
+                            </h2>
+                            <div className="flex items-center gap-2">
+                                <span className="text-sm font-medium bg-green-100 text-green-800 px-3 py-1 rounded-full">Admin Online</span>
+                            </div>
+                        </header>
+
+                        {/* Scrollable Content Area */}
+                        <main className="flex-1 overflow-y-auto p-6 bg-gray-50">
+                            {activeTab === 'dashboard' && <DashboardView />}
+                            {activeTab === 'penduduk' && <PendudukView data={penduduk} setData={setPenduduk} />}
+                            {activeTab === 'perangkat' && <PerangkatView data={perangkat} setData={setPerangkat} type="Perangkat Desa" />}
+                            {activeTab === 'lmd' && <PerangkatView data={lmd} setData={setLmd} type="Anggota LMD" />}
+                            {activeTab === 'surat' && <SuratView penduduk={penduduk} />}
+                            {activeTab === 'keuangan' && <KeuanganView data={keuangan} setData={setKeuangan} />}
+                            {activeTab === 'pembangunan' && <PembangunanView data={pembangunan} setData={setPembangunan} />}
+                        </main>
+                    </div>
+                </div>
+            );
+        }
+
+        // --- Sub-Components ---
+
+        const MenuLink = ({ iconName, label, active, onClick }) => (
+            <button 
+                onClick={onClick}
+                className={`w-full flex items-center gap-3 px-6 py-3 transition-colors ${active ? 'bg-red-600 text-white' : 'text-gray-300 hover:bg-gray-800 hover:text-white'}`}
+            >
+                <Icon name={iconName} size={18} />
+                <span className="text-sm font-medium">{label}</span>
+            </button>
+        );
+
+        // 1. DASHBOARD VIEW
+        const DashboardView = () => (
+            <div className="space-y-6">
+                {/* Stats Cards */}
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div className="bg-white p-4 rounded-lg shadow border-l-4 border-red-600">
+                        <h3 className="text-gray-500 text-sm">Total Penduduk</h3>
+                        <p className="text-2xl font-bold">1,240 Jiwa</p>
+                    </div>
+                    <div className="bg-white p-4 rounded-lg shadow border-l-4 border-yellow-500">
+                        <h3 className="text-gray-500 text-sm">Kepala Keluarga</h3>
+                        <p className="text-2xl font-bold">315 KK</p>
+                    </div>
+                    <div className="bg-white p-4 rounded-lg shadow border-l-4 border-green-600">
+                        <h3 className="text-gray-500 text-sm">Dana Desa (2026)</h3>
+                        <p className="text-2xl font-bold">Rp 850jt</p>
+                    </div>
+                     <div className="bg-white p-4 rounded-lg shadow border-l-4 border-blue-600">
+                        <h3 className="text-gray-500 text-sm">Program</h3>
+                        <p className="text-2xl font-bold">12 Aktif</p>
+                    </div>
+                </div>
+
+                {/* Visi Misi & Map */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div className="bg-white p-6 rounded-lg shadow">
+                        <h3 className="text-lg font-bold border-b pb-2 mb-4 text-red-600">VISI & MISI DESA WIYUGOBAK</h3>
+                        <div className="prose text-sm text-gray-700">
+                            <p><strong>VISI:</strong></p>
+                            <p className="italic mb-4">"Terwujudnya Desa Wiyugobak yang Mandiri, Sejahtera, dan Berbudaya dalam Bingkai Iman Kristen."</p>
+                            <p><strong>MISI:</strong></p>
+                            <ul className="list-disc pl-5 space-y-1">
+                                <li>Meningkatkan pelayanan administrasi desa yang transparan.</li>
+                                <li>Membangun infrastruktur dasar desa yang merata.</li>
+                                <li>Memberdayakan ekonomi masyarakat melalui pertanian dan peternakan.</li>
+                                <li>Meningkatkan kualitas SDM melalui pendidikan dan kesehatan.</li>
+                            </ul>
+                        </div>
+                        <div className="mt-6">
+                             <img src="https://i.ibb.co.com/gbJF6dGg/20220507-141923.jpg" className="w-full h-40 object-cover rounded-lg" alt="Desa View" />
+                        </div>
+                    </div>
+
+                    <div className="bg-white p-2 rounded-lg shadow">
+                         <h3 className="text-lg font-bold p-2 text-gray-800">Peta Wilayah</h3>
+                        <iframe 
+                            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d64118.65866429523!2d139.2051996585671!3d-3.7015664417261673!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x68159b264c3d82ff%3A0xcbb955defa6ed45!2sWiyugobak%2C%20Distrik%20Kobagma%2C%20Kabupaten%20Mamberamo%20Tengah%2C%20Papua%20Pegunungan!5e1!3m2!1sid!2sid!4v1770624573406!5m2!1sid!2sid" 
+                            width="100%" 
+                            height="400" 
+                            style={{border:0}} 
+                            allowFullScreen="" 
+                            loading="lazy" 
+                            referrerPolicy="no-referrer-when-downgrade"
+                            className="rounded"
+                        ></iframe>
+                    </div>
+                </div>
+            </div>
+        );
+
+        // 2. PENDUDUK VIEW
+        const PendudukView = ({ data, setData }) => {
+            const [showModal, setShowModal] = useState(false);
+            const [formData, setFormData] = useState({
+                nama: '', nik: '', jk: 'Laki-laki', alamat: 'Wiyugobak', kel: 'Wiyugobak', kec: 'Kobakma', agama: 'Kristen', status: 'Kawin', pekerjaan: 'Belum Bekerja', warga: 'INDONESIA', berlaku: 'Seumur Hidup', img: ''
+            });
+
+            const handleFileChange = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onloadend = () => {
+                        setFormData({ ...formData, img: reader.result });
+                    };
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                const newItem = { ...formData, id: Date.now() };
+                setData([...data, newItem]);
+                setShowModal(false);
+                setFormData({
+                    nama: '', nik: '', jk: 'Laki-laki', alamat: 'Wiyugobak', kel: 'Wiyugobak', kec: 'Kobakma', agama: 'Kristen', status: 'Kawin', pekerjaan: 'Belum Bekerja', warga: 'INDONESIA', berlaku: 'Seumur Hidup', img: ''
+                });
+            };
+
+            const handleDelete = (id) => {
+                if(confirm("Hapus data penduduk ini?")) {
+                    setData(data.filter(item => item.id !== id));
+                }
+            };
+
+            return (
+                <div className="relative min-h-full">
+                     {/* Background Map Overlay */}
+                    <div className="absolute inset-0 opacity-10 pointer-events-none">
+                         <iframe 
+                            src="https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d64118.65866731612!2d139.2051997!3d-3.7015664!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x68159b264c3d82ff%3A0xcbb955defa6ed45!2sWiyugobak%2C%20Distrik%20Kobagma%2C%20Kabupaten%20Mamberamo%20Tengah%2C%20Papua%20Pegunungan!5e1!3m2!1sid!2sid!4v1770572048539!5m2!1sid!2sid" 
+                            width="100%" height="100%" style={{border:0}} loading="lazy">
+                        </iframe>
+                    </div>
+
+                    <div className="relative z-10">
+                        <div className="flex justify-between items-center mb-4 bg-white p-4 rounded shadow">
+                            <h2 className="text-lg font-bold">Data Penduduk Wiyugobak</h2>
+                            <button onClick={() => setShowModal(true)} className="bg-blue-600 text-white px-4 py-2 rounded flex items-center gap-2 hover:bg-blue-700">
+                                <Icon name="Plus" size={16}/> Tambah Penduduk
+                            </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            {data.map(p => (
+                                <div key={p.id} className="bg-white rounded-xl shadow-md overflow-hidden border border-gray-200 flex flex-col">
+                                    <div className="h-2 bg-red-600 w-full"></div>
+                                    <div className="p-4 flex gap-4">
+                                        <div className="w-24 h-32 bg-gray-200 flex-shrink-0 rounded overflow-hidden border">
+                                            {p.img ? <img src={p.img} className="w-full h-full object-cover"/> : <div className="w-full h-full flex items-center justify-center text-xs text-gray-500">No Foto</div>}
+                                        </div>
+                                        <div className="flex-1 text-sm space-y-1">
+                                            <h3 className="font-bold text-lg text-gray-800 uppercase">{p.nama}</h3>
+                                            <p><span className="font-semibold">NIK:</span> {p.nik}</p>
+                                            <p><span className="font-semibold">JK:</span> {p.jk}</p>
+                                            <p><span className="font-semibold">Alamat:</span> {p.alamat}</p>
+                                            <p><span className="font-semibold">Pekerjaan:</span> {p.pekerjaan}</p>
+                                            <p><span className="font-semibold">Agama:</span> {p.agama}</p>
+                                        </div>
+                                    </div>
+                                    <div className="bg-gray-50 p-2 flex justify-end gap-2 border-t">
+                                        <button className="text-blue-600 text-xs font-bold px-2 py-1 rounded hover:bg-blue-50">EDIT</button>
+                                        <button onClick={() => handleDelete(p.id)} className="text-red-600 text-xs font-bold px-2 py-1 rounded hover:bg-red-50">HAPUS</button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Modal Input */}
+                    {showModal && (
+                        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+                            <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+                                <div className="p-4 border-b flex justify-between items-center bg-red-600 text-white rounded-t-lg">
+                                    <h3 className="font-bold">Input Data Penduduk Baru</h3>
+                                    <button onClick={() => setShowModal(false)}><Icon name="X" size={20}/></button>
+                                </div>
+                                <form onSubmit={handleSubmit} className="p-6 space-y-4">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-xs font-bold mb-1">Nama Lengkap</label>
+                                            <input required type="text" className="w-full border p-2 rounded" value={formData.nama} onChange={e => setFormData({...formData, nama: e.target.value})} />
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-bold mb-1">NIK</label>
+                                            <input required type="number" className="w-full border p-2 rounded" value={formData.nik} onChange={e => setFormData({...formData, nik: e.target.value})} />
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-bold mb-1">Jenis Kelamin</label>
+                                            <select className="w-full border p-2 rounded" value={formData.jk} onChange={e => setFormData({...formData, jk: e.target.value})}>
+                                                <option>Laki-laki</option>
+                                                <option>Perempuan</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-bold mb-1">Agama</label>
+                                            <input type="text" className="w-full border p-2 rounded" value={formData.agama} onChange={e => setFormData({...formData, agama: e.target.value})} />
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-bold mb-1">Pekerjaan</label>
+                                            <select className="w-full border p-2 rounded" value={formData.pekerjaan} onChange={e => setFormData({...formData, pekerjaan: e.target.value})}>
+                                                <option>Belum Bekerja</option>
+                                                <option>Petani/Berkebun</option>
+                                                <option>PNS</option>
+                                                <option>Pengurus Rumah Tangga</option>
+                                                <option>Wiraswasta</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-bold mb-1">Status Perkawinan</label>
+                                            <select className="w-full border p-2 rounded" value={formData.status} onChange={e => setFormData({...formData, status: e.target.value})}>
+                                                <option>Kawin</option>
+                                                <option>Belum Kawin</option>
+                                                <option>Cerai Hidup</option>
+                                                <option>Cerai Mati</option>
+                                            </select>
+                                        </div>
+                                        <div className="md:col-span-2">
+                                            <label className="block text-xs font-bold mb-1">Foto Profil (Dari PC)</label>
+                                            <input type="file" accept="image/*" onChange={handleFileChange} className="w-full border p-2 rounded bg-gray-50" />
+                                        </div>
+                                    </div>
+                                    <div className="pt-4 flex justify-end gap-2">
+                                        <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 border rounded hover:bg-gray-100">Batal</button>
+                                        <button type="submit" className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">Simpan Data</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // 3. PERANGKAT & LMD VIEW
+        const PerangkatView = ({ data, setData, type }) => {
+            const [showModal, setShowModal] = useState(false);
+            const [formData, setFormData] = useState({ nama: '', nik: '', jabatan: '', img: '' });
+
+            const handleFileChange = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onloadend = () => {
+                        setFormData({ ...formData, img: reader.result });
+                    };
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                const newItem = { ...formData, id: Date.now() };
+                setData([...data, newItem]);
+                setShowModal(false);
+                setFormData({ nama: '', nik: '', jabatan: '', img: '' });
+            };
+
+            const handleDelete = (id) => {
+                if(confirm("Hapus anggota ini?")) setData(data.filter(item => item.id !== id));
+            };
+
+            return (
+                <div className="space-y-4">
+                    <div className="flex justify-between items-center bg-white p-4 rounded shadow">
+                        <h2 className="text-xl font-bold uppercase">{type}</h2>
+                        <button onClick={() => setShowModal(true)} className="bg-green-600 text-white px-4 py-2 rounded flex items-center gap-2 hover:bg-green-700">
+                            <Icon name="UserPlus" size={16}/> Tambah Anggota
+                        </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                        {data.length === 0 && <p className="text-gray-500 italic col-span-full text-center py-10">Belum ada data anggota. Silakan tambah.</p>}
+                        {data.map(item => (
+                            <div key={item.id} className="bg-white rounded-lg shadow-lg overflow-hidden flex flex-col items-center p-4 border-t-4 border-yellow-500">
+                                <div className="w-24 h-24 rounded-full bg-gray-200 mb-4 overflow-hidden border-2 border-gray-300">
+                                    {item.img ? <img src={item.img} className="w-full h-full object-cover"/> : <div className="w-full h-full flex items-center justify-center text-gray-400"><Icon name="UserPlus"/></div>}
+                                </div>
+                                <h3 className="font-bold text-lg text-center">{item.nama}</h3>
+                                <p className="text-sm text-gray-500">{item.jabatan}</p>
+                                <p className="text-xs text-gray-400 mb-4">NIK: {item.nik}</p>
+                                <div className="flex gap-2 w-full mt-auto">
+                                    <button className="flex-1 bg-gray-100 text-blue-600 py-1 rounded text-xs font-bold">Edit</button>
+                                    <button onClick={() => handleDelete(item.id)} className="flex-1 bg-red-100 text-red-600 py-1 rounded text-xs font-bold">Hapus</button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    {showModal && (
+                        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+                            <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
+                                <div className="p-4 border-b bg-green-600 text-white rounded-t-lg">
+                                    <h3 className="font-bold">Tambah {type}</h3>
+                                </div>
+                                <form onSubmit={handleSubmit} className="p-6 space-y-3">
+                                    <input required placeholder="Nama Lengkap" className="w-full border p-2 rounded" value={formData.nama} onChange={e => setFormData({...formData, nama: e.target.value})} />
+                                    <input required type="number" placeholder="NIK" className="w-full border p-2 rounded" value={formData.nik} onChange={e => setFormData({...formData, nik: e.target.value})} />
+                                    <input required placeholder="Jabatan" className="w-full border p-2 rounded" value={formData.jabatan} onChange={e => setFormData({...formData, jabatan: e.target.value})} />
+                                    <div className="border p-2 rounded bg-gray-50">
+                                        <p className="text-xs mb-1">Foto Profil</p>
+                                        <input type="file" accept="image/*" onChange={handleFileChange} className="w-full text-sm" />
+                                    </div>
+                                    <div className="pt-2 flex justify-end gap-2">
+                                        <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 border rounded">Batal</button>
+                                        <button type="submit" className="px-4 py-2 bg-green-600 text-white rounded">Simpan</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // 4. SURAT VIEW
+        const SuratView = ({ penduduk }) => {
+            const [selectedPenduduk, setSelectedPenduduk] = useState('');
+            const [jenisSurat, setJenisSurat] = useState('Keterangan Tidak Mampu');
+            
+            const handlePrint = () => {
+                window.print();
+            };
+
+            const orang = penduduk.find(p => p.nama === selectedPenduduk) || {};
+
+            return (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div className="lg:col-span-1 bg-white p-6 rounded shadow no-print">
+                        <h3 className="font-bold text-lg mb-4">Buat Surat Baru</h3>
+                        <div className="space-y-4">
+                            <div>
+                                <label className="block text-sm font-bold mb-1">Pilih Penduduk</label>
+                                <select className="w-full border p-2 rounded" value={selectedPenduduk} onChange={e => setSelectedPenduduk(e.target.value)}>
+                                    <option value="">-- Pilih Nama --</option>
+                                    {penduduk.map(p => <option key={p.id} value={p.nama}>{p.nama} - {p.nik}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold mb-1">Jenis Surat</label>
+                                <select className="w-full border p-2 rounded" value={jenisSurat} onChange={e => setJenisSurat(e.target.value)}>
+                                    <option>Surat Keterangan Usaha</option>
+                                    <option>Surat Keterangan Pindah</option>
+                                    <option>Surat Keterangan Tidak Mampu (SKTM)</option>
+                                    <option>Surat Pengantar KTP</option>
+                                </select>
+                            </div>
+                            <button onClick={handlePrint} disabled={!selectedPenduduk} className="w-full bg-red-600 text-white py-2 rounded font-bold flex justify-center items-center gap-2 hover:bg-red-700 disabled:bg-gray-300">
+                                <Icon name="Printer" size={18}/> CETAK SURAT (Print)
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Preview Surat Area */}
+                    <div className="lg:col-span-2 bg-white p-8 shadow-lg print-area text-black font-serif relative min-h-[800px]">
+                        {/* Kop Surat */}
+                        <div className="flex items-center justify-between border-b-4 border-black pb-4 mb-6">
+                            <img src="https://i.ibb.co.com/5xWKHyKh/Gemini-Generated-Image-vqv2nzvqv2nzvqv2.png" className="h-20 w-auto" alt="Logo Desa" />
+                            <div className="text-center flex-1 px-4">
+                                <h2 className="text-lg font-bold uppercase">PEMERINTAH KABUPATEN MAMBERAMO TENGAH</h2>
+                                <h3 className="text-xl font-bold uppercase">DISTRIK KOBAKMA</h3>
+                                <h1 className="text-2xl font-bold uppercase">DESA WIYUGOBAK</h1>
+                                <p className="text-sm italic">Alamat: Jl. Poros Kobakma, Distrik Kobakma, Kode Pos 99562</p>
+                            </div>
+                            <img src="https://i.ibb.co.com/21DGH25Q/Lambang-Kabupaten-Mamberamo-Tengah.webp" className="h-20 w-auto" alt="Logo Kab" />
+                        </div>
+
+                        {selectedPenduduk ? (
+                            <div className="space-y-6">
+                                <div className="text-center underline font-bold uppercase text-lg mt-8">
+                                    {jenisSurat}
+                                </div>
+                                <div className="text-center mb-8">
+                                    Nomor: 140 / ..... / DW-K / {new Date().getFullYear()}
+                                </div>
+
+                                <p className="text-justify leading-relaxed">
+                                    Yang bertanda tangan di bawah ini Kepala Desa Wiyugobak, Distrik Kobakma, Kabupaten Mamberamo Tengah, Provinsi Papua Pegunungan, menerangkan dengan sebenarnya bahwa:
+                                </p>
+
+                                <table className="w-full ml-4 font-bold">
+                                    <tbody>
+                                        <tr className="h-8"><td className="w-40">Nama Lengkap</td><td>: {orang.nama}</td></tr>
+                                        <tr className="h-8"><td>NIK</td><td>: {orang.nik}</td></tr>
+                                        <tr className="h-8"><td>Jenis Kelamin</td><td>: {orang.jk}</td></tr>
+                                        <tr className="h-8"><td>Agama</td><td>: {orang.agama}</td></tr>
+                                        <tr className="h-8"><td>Pekerjaan</td><td>: {orang.pekerjaan}</td></tr>
+                                        <tr className="h-8"><td>Alamat</td><td>: {orang.alamat}, Desa {orang.kel}</td></tr>
+                                    </tbody>
+                                </table>
+
+                                <p className="text-justify leading-relaxed mt-4">
+                                    Adalah benar-benar penduduk Desa Wiyugobak dan namanya tersebut di atas benar <span className="lowercase font-bold">{jenisSurat}</span> sesuai dengan data yang ada pada kami.
+                                </p>
+                                <p className="text-justify leading-relaxed">
+                                    Demikian surat keterangan ini dibuat untuk dapat dipergunakan sebagaimana mestinya.
+                                </p>
+
+                                <div className="mt-16 flex justify-end">
+                                    <div className="text-center w-64">
+                                        <p>Wiyugobak, {new Date().toLocaleDateString('id-ID', {day: 'numeric', month: 'long', year: 'numeric'})}</p>
+                                        <p className="mb-20 font-bold">Kepala Desa Wiyugobak</p>
+                                        <p className="font-bold underline">( ..................................... )</p>
+                                    </div>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="flex items-center justify-center h-64 text-gray-400">
+                                Pilih penduduk untuk melihat preview surat
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        // 5. KEUANGAN VIEW
+        const KeuanganView = ({data, setData}) => {
+             const [form, setForm] = useState({nama: '', penerima: '', jumlah: '', tahun: '2026'});
+
+             const addData = (e) => {
+                 e.preventDefault();
+                 setData([...data, {...form, id: Date.now()}]);
+                 setForm({nama: '', penerima: '', jumlah: '', tahun: '2026'});
+             };
+
+             return (
+                 <div className="bg-white p-6 rounded shadow">
+                     <h2 className="text-xl font-bold mb-6 border-b pb-2">Laporan Keuangan (2026-2030)</h2>
+                     
+                     {/* Form Input */}
+                     <form onSubmit={addData} className="bg-gray-50 p-4 rounded mb-6 grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
+                        <div>
+                            <label className="block text-xs font-bold">Nama Transaksi</label>
+                            <input required className="w-full border p-2 rounded" value={form.nama} onChange={e => setForm({...form, nama: e.target.value})} />
+                        </div>
+                        <div>
+                            <label className="block text-xs font-bold">Penerima</label>
+                            <input required className="w-full border p-2 rounded" value={form.penerima} onChange={e => setForm({...form, penerima: e.target.value})} />
+                        </div>
+                         <div>
+                            <label className="block text-xs font-bold">Jumlah (Rp)</label>
+                            <input required type="number" className="w-full border p-2 rounded" value={form.jumlah} onChange={e => setForm({...form, jumlah: e.target.value})} />
+                        </div>
+                         <div>
+                            <label className="block text-xs font-bold">Tahun Anggaran</label>
+                            <select className="w-full border p-2 rounded" value={form.tahun} onChange={e => setForm({...form, tahun: e.target.value})}>
+                                {[2026,2027,2028,2029,2030].map(y => <option key={y}>{y}</option>)}
+                            </select>
+                        </div>
+                        <button className="bg-blue-600 text-white p-2 rounded font-bold hover:bg-blue-700">Simpan</button>
+                     </form>
+
+                     <table className="w-full text-sm text-left text-gray-700">
+                        <thead className="text-xs text-gray-700 uppercase bg-gray-100">
+                            <tr>
+                                <th className="px-6 py-3">Tahun</th>
+                                <th className="px-6 py-3">Nama Transaksi</th>
+                                <th className="px-6 py-3">Penerima</th>
+                                <th className="px-6 py-3 text-right">Jumlah (Rp)</th>
+                                <th className="px-6 py-3 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {data.map(item => (
+                                <tr key={item.id} className="bg-white border-b hover:bg-gray-50">
+                                    <td className="px-6 py-4 font-bold">{item.tahun}</td>
+                                    <td className="px-6 py-4">{item.nama}</td>
+                                    <td className="px-6 py-4">{item.penerima}</td>
+                                    <td className="px-6 py-4 text-right font-mono text-green-700 font-bold">
+                                        Rp {parseInt(item.jumlah).toLocaleString('id-ID')}
+                                    </td>
+                                    <td className="px-6 py-4 text-center">
+                                        <button onClick={() => setData(data.filter(x => x.id !== item.id))} className="text-red-600 hover:text-red-900"><Icon name="Trash2" size={16}/></button>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                     </table>
+                 </div>
+             );
+        };
+
+        // 6. PEMBANGUNAN VIEW
+        const PembangunanView = ({data, setData}) => {
+             const [form, setForm] = useState({kegiatan: '', ket: '', img: ''});
+
+             const handleFile = (e) => {
+                const file = e.target.files[0];
+                if(file) {
+                    const reader = new FileReader();
+                    reader.onloadend = () => setForm({...form, img: reader.result});
+                    reader.readAsDataURL(file);
+                }
+             };
+
+             const addData = (e) => {
+                 e.preventDefault();
+                 setData([...data, {...form, id: Date.now()}]);
+                 setForm({kegiatan: '', ket: '', img: ''});
+             };
+
+             return (
+                 <div className="space-y-6">
+                      <div className="bg-white p-6 rounded shadow">
+                        <h2 className="text-xl font-bold mb-4">Input Laporan Pembangunan</h2>
+                        <form onSubmit={addData} className="space-y-4">
+                            <input required placeholder="Jenis Kegiatan Pembangunan" className="w-full border p-2 rounded" value={form.kegiatan} onChange={e => setForm({...form, kegiatan: e.target.value})} />
+                            <textarea placeholder="Keterangan / Deskripsi Dokumen" className="w-full border p-2 rounded h-24" value={form.ket} onChange={e => setForm({...form, ket: e.target.value})}></textarea>
+                            <div>
+                                <label className="block text-sm font-bold mb-1">Foto Kegiatan</label>
+                                <input type="file" accept="image/*" onChange={handleFile} className="w-full" />
+                            </div>
+                            <button className="bg-yellow-500 text-black px-6 py-2 rounded font-bold hover:bg-yellow-400">Tambah Laporan</button>
+                        </form>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          {data.map(item => (
+                              <div key={item.id} className="bg-white rounded shadow overflow-hidden">
+                                  <div className="h-48 bg-gray-200">
+                                      {item.img ? <img src={item.img} className="w-full h-full object-cover"/> : <div className="h-full flex items-center justify-center">No Image</div>}
+                                  </div>
+                                  <div className="p-4">
+                                      <h3 className="font-bold text-lg">{item.kegiatan}</h3>
+                                      <p className="text-gray-600 mt-2 text-sm">{item.ket}</p>
+                                      <button onClick={() => setData(data.filter(x => x.id !== item.id))} className="mt-4 text-red-600 text-sm font-bold flex items-center gap-1"><Icon name="Trash2" size={14}/> Hapus Laporan</button>
+                                  </div>
+                              </div>
+                          ))}
+                      </div>
+                 </div>
+             );
+        }
+
+        // --- Render ---
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
